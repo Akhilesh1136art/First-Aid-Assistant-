@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QuickCare Pro AI</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #1e40af;
+            --accent: #059669;
+            --danger: #dc2626;
+            --dark: #0f172a;
+            --bg: #f8fafc;
+        }
+
+        body, html { margin: 0; padding: 0; background: var(--dark); font-family: 'Segoe UI', sans-serif; height: 100vh; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+
+        /* --- LOGIN PAGE --- */
+        #login-screen {
+            position: absolute; width: 100%; height: 100%; background: white; z-index: 1000;
+            display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 20px; text-align: center;
+        }
+        .login-input { width: 80%; max-width: 300px; padding: 15px; margin: 10px 0; border: 1px solid #ddd; border-radius: 12px; font-size: 16px; }
+        .login-btn { background: var(--primary); color: white; border: none; padding: 15px 40px; border-radius: 12px; cursor: pointer; font-weight: bold; width: 85%; max-width: 300px; }
+
+        /* --- APP SHELL --- */
+        #app-shell {
+            width: 100%; max-width: 420px; height: 95vh; background: #fff; border-radius: 35px;
+            position: relative; border: 8px solid #334155; display: none; flex-direction: column; overflow: hidden;
+        }
+
+        /* --- CHARACTER AREA (TOP) --- */
+        #video-section { position: relative; height: 35%; background: #ffffff; flex-shrink: 0; display: flex; justify-content: center; align-items: center; border-bottom: 2px solid #eee; overflow: hidden; }
+        #char-img { height: 100%; width: auto; object-fit: contain; }
+        #char-vid { height: 100%; width: auto; object-fit: contain; display: none; }
+        
+        #overlay-anim {
+            position: absolute; top: 10px; right: 10px; width: 130px; height: 130px; 
+            background: white; border-radius: 15px; display: none; z-index: 10;
+            padding: 5px; border: 3px solid var(--primary); box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+        }
+        #overlay-anim img { width: 100%; height: 100%; object-fit: contain; }
+
+        /* --- CHAT AREA --- */
+        #chat-box { flex: 1; background: var(--bg); padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+        .msg { max-width: 80%; padding: 12px; border-radius: 18px; font-size: 14px; line-height: 1.5; animation: fadeIn 0.3s; }
+        .ai { background: white; border-left: 5px solid var(--primary); align-self: flex-start; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .user { background: var(--primary); color: white; align-self: flex-end; }
+
+        /* --- CONTROLS --- */
+        #controls { padding: 15px; background: white; border-top: 1px solid #e2e8f0; }
+        .input-row { display: flex; gap: 8px; margin-bottom: 10px; }
+        #msg-input { flex: 1; padding: 12px; border-radius: 20px; border: 1px solid #cbd5e1; outline: none; }
+        .btn-act { width: 45px; height: 45px; border-radius: 50%; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        
+        .tabs { display: flex; justify-content: space-around; margin-top: 10px; border-top: 1px solid #eee; padding-top: 10px; }
+        .tab { background: none; border: none; font-size: 10px; font-weight: bold; color: #64748b; cursor: pointer; display: flex; flex-direction: column; align-items: center; }
+
+        #emergency-bar { background: var(--danger); color: white; width: 100%; padding: 12px; border: none; font-weight: bold; border-radius: 12px; margin-top: 10px; cursor: pointer; }
+
+        .slide-up { position: absolute; bottom: 0; width: 100%; height: 0; background: white; transition: 0.4s ease; z-index: 200; border-radius: 25px 25px 0 0; overflow: hidden; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.7; } 100% { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+<div id="login-screen">
+    <h2 style="color:var(--primary)">QuickCare Pro</h2>
+    <p>Sign in for Medical Authorization</p>
+    <input type="text" class="login-input" id="login-id" placeholder="Email or Phone Number">
+    <button class="login-btn" onclick="performLogin()">LOGIN & AUTHORIZE</button>
+</div>
+
+<div id="app-shell">
+    <div id="video-section">
+        <img id="char-img" src="girl_idle.mp4.png" alt="Assistant">
+        <video id="char-vid" loop muted playsinline><source src="girl_speaking.mp4.mp4" type="video/mp4"></video>
+        <div id="overlay-anim"><img id="anim-img" src=""></div>
+    </div>
+
+    <div id="chat-box"></div>
+
+    <div id="controls">
+        <div class="input-row">
+            <button class="btn-act" onclick="alert('Camera analysis active...')"><i class="fa-solid fa-camera"></i></button>
+            <input type="text" id="msg-input" placeholder="Type symptoms...">
+            <button class="btn-act" onclick="startVoice()"><i class="fa-solid fa-microphone"></i></button>
+            <button class="btn-act" style="background:var(--primary); color:white" onclick="send()"><i class="fa-solid fa-paper-plane"></i></button>
+        </div>
+        <div class="tabs">
+            <button class="tab" onclick="openMap()"><i class="fa-solid fa-map-location-dot" style="color:var(--primary); font-size:16px"></i>MAP</button>
+            <button class="tab" onclick="openReminders()"><i class="fa-solid fa-clock" style="color:orange; font-size:16px"></i>REMIND</button>
+            <button class="tab" onclick="openQuiz()"><i class="fa-solid fa-clipboard-question" style="color:var(--accent); font-size:16px"></i>QUIZ</button>
+            <button class="tab" onclick="openHistory()"><i class="fa-solid fa-file-medical" style="color:purple; font-size:16px"></i>HISTORY</button>
+        </div>
+        <button id="emergency-bar" onclick="window.location.href='tel:108'"><i class="fa-solid fa-phone"></i> EMERGENCY CALL 108</button>
+    </div>
+
+    <div id="panel" class="slide-up">
+        <div style="padding:15px; background:var(--primary); color:white; display:flex; justify-content:space-between; align-items:center;">
+            <b id="p-title">Panel</b><i class="fa-solid fa-xmark" onclick="closePanel()" style="cursor:pointer"></i>
+        </div>
+        <div id="p-body" style="padding:0; height:100%; overflow-y:auto;"></div>
+    </div>
+</div>
+
+<script>
+let reminders = JSON.parse(localStorage.getItem('qc_reminders')) || [];
+let historyLog = JSON.parse(localStorage.getItem('qc_history')) || [];
+
+function performLogin() {
+    if(!document.getElementById('login-id').value) return alert("Enter credentials.");
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app-shell').style.display = 'flex';
+    navigator.geolocation.getCurrentPosition(()=>{}, ()=>{});
+    addMsg("System authorized. I am your professional AI triage assistant. Describe your symptoms.", "ai");
+}
+
+function logToHistory(type, description) {
+    const entry = { date: new Date().toLocaleString(), type: type, desc: description };
+    historyLog.unshift(entry);
+    localStorage.setItem('qc_history', JSON.stringify(historyLog));
+}
+
+function addMsg(text, type) {
+    const box = document.getElementById('chat-box');
+    const div = document.createElement('div');
+    div.className = `msg ${type}`;
+    div.innerText = text;
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+    if(type === 'ai') {
+        speak(text);
+        toggleCharacter(true);
+        setTimeout(()=> toggleCharacter(false), text.length * 80);
+    }
+}
+
+function toggleCharacter(isSpeaking) {
+    const img = document.getElementById('char-img');
+    const vid = document.getElementById('char-vid');
+    if(isSpeaking) { img.style.display='none'; vid.style.display='block'; vid.play(); }
+    else { vid.style.display='none'; vid.pause(); img.style.display='block'; }
+}
+
+function speak(t) {
+    window.speechSynthesis.cancel();
+    const s = new SpeechSynthesisUtterance(t);
+    window.speechSynthesis.speak(s);
+}
+
+function send() {
+    const inp = document.getElementById('msg-input');
+    const val = inp.value.toLowerCase();
+    if(!val) return;
+    addMsg(inp.value, 'user');
+    inp.value = "";
+
+    // SYMPTOM CHECKER LOGIC
+    if(val.includes("cut") || val.includes("bleed")) {
+        logToHistory("Injury", "Wound treatment initiated");
+        guideCut();
+    } else if(val.includes("chest") || val.includes("heart") || val.includes("breathe")) {
+        logToHistory("Emergency", "Cardiac/Respiratory alert");
+        addMsg("URGENT: Cardiac symptoms detected. Sit down. We are prioritizing local hospitals on your map. Do not wait.", "ai");
+        document.getElementById('emergency-bar').style.animation = "pulse 0.5s infinite";
+        setTimeout(openMap, 2000);
+    } else if(val.includes("headache") || val.includes("dizzy")) {
+        logToHistory("Symptom Check", "Headache/Dizziness reported");
+        addMsg("Understood. Check if you have a fever or stiff neck. If the headache is the 'worst of your life', seek help immediately.", "ai");
+    } else {
+        addMsg("Symptom logged. I am monitoring your status. Please provide more detail or use the MAP tab.", "ai");
+    }
+}
+
+function guideCut() {
+    const steps = [
+        {t: "Apply direct pressure with a clean cloth.", g: "https://media.giphy.com/media/l0HlP2ms0eUc5nlHG/giphy.gif"},
+        {t: "Clean the wound with running water.", g: "https://media.giphy.com/media/3o7TKSjRrfPHjPFu24/giphy.gif"},
+        {t: "Secure with a sterile bandage.", g: "https://media.giphy.com/media/l2Je0S73oG7I0Y6eA/giphy.gif"}
+    ];
+    let i = 0;
+    const interval = setInterval(() => {
+        if(i >= steps.length) return clearInterval(interval);
+        document.getElementById('anim-img').src = steps[i].g;
+        document.getElementById('overlay-anim').style.display = 'block';
+        addMsg(steps[i].t, "ai");
+        setTimeout(()=> document.getElementById('overlay-anim').style.display = 'none', 4000);
+        i++;
+    }, 5000);
+}
+
+function openMap() {
+    document.getElementById('panel').style.height = "85%";
+    document.getElementById('p-title').innerText = "LIVE HOSPITAL LOCATOR";
+    navigator.geolocation.getCurrentPosition((position) => {
+        const lat = position.coords.latitude, lon = position.coords.longitude;
+        document.getElementById('p-body').innerHTML = `<iframe width="100%" height="100%" frameborder="0" src="https://www.google.com/maps/embed/v1/search?key=YOUR_API_KEY_HERE&q=hospitals&center=${lat},${lon}&zoom=14" style="border:0;"></iframe>`;
+        // Fallback for demo without API key:
+        document.getElementById('p-body').innerHTML = `<iframe width="100%" height="100%" frameborder="0" src="https://maps.google.com/maps?q=hospitals&ll=${lat},${lon}&z=14&output=embed" style="border:0;"></iframe>`;
+    });
+}
+
+function openHistory() {
+    document.getElementById('panel').style.height = "85%";
+    document.getElementById('p-title').innerText = "MEDICAL CASE HISTORY";
+    const list = historyLog.map(h => `<div style="padding:15px; border-bottom:1px solid #ddd;"><b>${h.type}</b><br><small>${h.date}</small><p style="margin:5px 0;">${h.desc}</p></div>`).join('');
+    document.getElementById('p-body').innerHTML = `<div style="padding:10px;">${list || '<p style="text-align:center;">No history recorded yet.</p>'}</div>`;
+}
+
+function openReminders() {
+    document.getElementById('panel').style.height = "85%";
+    document.getElementById('p-title').innerText = "MEDICATION REMINDERS";
+    updateRemindersList();
+}
+
+function updateRemindersList() {
+    const list = reminders.map((r, i) => `<div style="padding:15px; background:#f1f5f9; border-radius:10px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;"><span><b>${r.name}</b></span><button onclick="removeRem(${i})" style="color:red; border:none; background:none;">X</button></div>`).join('');
+    document.getElementById('p-body').innerHTML = `<div style="padding:20px;"><button onclick="addMed()" style="width:100%; padding:15px; background:var(--primary); color:white; border-radius:12px; margin-bottom:20px; border:none; font-weight:bold;">+ ADD REMINDER</button>${list}</div>`;
+}
+
+function addMed() {
+    const n = prompt("Medicine?"), t = prompt("Minutes?");
+    if(n && t) {
+        reminders.push({name: n, time: Date.now() + (t*60000)});
+        localStorage.setItem('qc_reminders', JSON.stringify(reminders));
+        updateRemindersList();
+    }
+}
+
+function removeRem(i) {
+    reminders.splice(i, 1);
+    localStorage.setItem('qc_reminders', JSON.stringify(reminders));
+    updateRemindersList();
+}
+
+function openQuiz() {
+    document.getElementById('panel').style.height = "85%";
+    document.getElementById('p-title').innerText = "FIRST AID TRAINING";
+    const bank = [
+        {q: "Step for deep cut?", a: "Pressure", o: ["Wash", "Pressure", "Ice"]},
+        {q: "Burn cooling time?", a: "20m", o: ["5m", "20m", "1h"]},
+        {q: "Normal HR?", a: "60-100", o: ["30-50", "60-100", "150+"]}
+    ];
+    let q = bank.sort(() => .5 - Math.random()).slice(0, 3);
+    document.getElementById('p-body').innerHTML = `<div style="padding:20px;">` + q.map(i => `<div style="background:#f1f5f9; padding:15px; border-radius:10px; margin-bottom:10px;"><b>${i.q}</b><br>${i.o.map(opt => `<button onclick="this.style.background='${opt==i.a?'green':'red'}'; this.style.color='white'" style="width:100%; margin-top:8px; padding:10px; border-radius:8px; background:white;">${opt}</button>`).join('')}</div>`).join('') + `</div>`;
+}
+
+function closePanel() { document.getElementById('panel').style.height = "0"; }
+function startVoice() {
+    const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if(!Rec) return;
+    const rec = new Rec();
+    rec.onresult = (e) => { document.getElementById('msg-input').value = e.results[0][0].transcript; send(); };
+    rec.start();
+}
+</script>
+</body>
+</html>
